@@ -16071,6 +16071,16 @@ $  tailscale ip -4
 
    网页挂梯子登录成功会显示Success. 似乎终端不用挂梯子也行
 
+实在不行, 重启服务. (如果确认无法访问其他节点, 但是又显示在线的, 上面办法不能解决, 需要重启服务)
+
+```
+sudo systemctl restart tailscaled.service
+sudo tailscale down
+sudo tailscale up --accept-dns=false
+```
+
+
+
 
 
 ## 远程桌面流量走P2P
@@ -17828,11 +17838,42 @@ sudo -H pip3 install  matplotlib  -i https://pypi.tuna.tsinghua.edu.cn/simple
 
 
 ---
-# 
+# stlink-tools
 
 ```
+sudo apt install stlink-tools
 
+主要命令：
+
+
+
+st-info --probe —— 列出连接的 ST-Link 设备
+
+st-flash write firmware.bin 0x8000000 —— 烧录固件到 Flash（地址按芯片改）
+
+st-flash read out.bin 0x8000000 0x10000 —— 读取 Flash
+
+st-flash erase —— 整片擦除
+
+st-util —— 启动 GDB server（端口 4242），配合 gdb 调试
+
+
+注意 udev 权限：插上 ST-Link 可能没权限，需要加 udev 规则：
+
+sudo cp stlink/contrib/udev.rules /etc/udev/rules.d/49-stlinkv2.rules
+
+sudo udevadm control --reload-rules && sudo udevadm trigger
+
+或直接 sudo usermod -aG dialout $USER 后重新登录（最简单）
 ```
+
+或者使用OpenOCD, STM32CubeProgrammer
+
+https://www.st.com/en/development-tools/stm32cubeprog.html
+
+命令行 STM32_Programmer_CLI -c port=SWD -w firmware.hex -v -rst
+
+
 
 
 ---
