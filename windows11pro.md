@@ -198,6 +198,13 @@ ms store安装 or Office_Tool_Plus安装
 
 各种激活永久续期都来TM几遍，就好了。
 
+
+
+修复:
+
+- 按`Win + R` ，输入`appwiz.cpl` 并回车。
+- 选中 Microsoft 365 → 更改 → 修复 。
+
 # typedown
 
 (abort)
@@ -974,13 +981,7 @@ imdisk -d -l Z
 > -f: 文件路径
 > -l Z: 指定盘符为 Z:（可选，不指定则自动分配）
 
----
 
-# 映射目录为盘符
-```
-subst s: t:\
-subst /D S:
-```
 
 ---
 
@@ -1097,21 +1098,112 @@ MpCmdRun.exe -Restore -Name HackTool:Win32/Keygen!MTB
 
 
 
+---
+
+# 关闭S0休眠
+
+powercfg /a                  # 本机支持哪些状态
+powercfg /requests           # 谁在阻止睡眠（需管理员）
+powercfg /lastwake           # 上次是谁唤醒的
+powercfg /waketimers         # 有没有定时唤醒
+powercfg /q SCHEME_CURRENT SUB_SLEEP   # 各超时当前值
+
+```
+powercfg /change monitor-timeout-ac 0
+powercfg /setacvalueindex SCHEME_CURRENT 2a737441-1930-4402-8d77-b2bebba308a3 48e6b7a6-50f5-4782-a5d4-53bb8f07e226 0
+powercfg /setdcvalueindex SCHEME_CURRENT 2a737441-1930-4402-8d77-b2bebba308a3 48e6b7a6-50f5-4782-a5d4-53bb8f07e226 0
+powercfg /setactive SCHEME_CURRENT
+```
+
+根治：关闭 Modern Standby，回到 S3
+
+```
+reg add "HKLM\SYSTEM\CurrentControlSet\Control\Power" /v PlatformAoAcOverride /t REG_DWORD /d 0 /f
+```
+
+
+
+状态	名称	内存	断电？	唤醒耗时	耗电	说明
+S0	Working 工作	正常供电	否	—	满功耗	CPU 在跑
+S0ix	Modern Standby 连接待机	保持供电（DRIPS 低功耗）	否	瞬时	很低	微软主推，像手机待机；后台可跑任务、网络保持
+S1	浅睡眠	保持刷新	否	快	低	CPU 时钟停，设备仍供电；已淘汰
+S2	更深睡眠	保持刷新	CPU 断电	快	更低	几乎无厂商实现
+S3	Suspend to RAM 睡眠	只靠待机电压刷新	除内存外全断	1–3 秒	低	传统“睡眠”，最常用
+S4	Suspend to Disk 休眠	写入 hiberfil.sys 后断电	是	10–30 秒	零	恢复后回到原现场
+S5	Soft Off 关机	丢弃	是	完整开机	零	无会话
+
+两个容易混的衍生项：
+
+混合睡眠（Hybrid Sleep）：同时写内存和磁盘，正常走 S3 路径；若中途掉电，可从磁盘恢复，是 S3 的保险。
+快速启动（Fast Startup）：powercfg /h off 一并关掉的那种“假关机”。关机时把内核会话休眠到磁盘，下次开机读回，所以关机再开不等于干净重启。
+
+```
+# S4 开/关（同时决定快速启动）
+powercfg /h on
+powercfg /h off
+
+# 超时（分钟，0 = 从不）
+powercfg /change monitor-timeout-ac 10     # 关显示器
+powercfg /change standby-timeout-ac 30     # 进 S3/S0ix
+powercfg /change hibernate-timeout-ac 0    # 进 S4
+powercfg /change disk-timeout-ac 0         # 关硬盘
+```
+
+强制 S3、关掉 Modern Standby
+
+```
+reg add "HKLM\SYSTEM\CurrentControlSet\Control\Power" /v PlatformAoAcOverride /t REG_DWORD /d 0 /f
+# 重启后 powercfg /a 应出现"待机(S3)"，S0 消失
+```
+
+Linux 侧对应关系
+
+```
+/sys/power/state        freeze(=s2idle,S0ix)  mem(=S3)  disk(=S4)
+/sys/power/mem_sleep    [s2idle] deep     <- 方括号是当前选择
+systemctl suspend / systemctl hibernate
+```
 
 
 
 
 
+---
+
+# ISO挂载失败的修复
+
+双击挂载失败: 你没有装载该文件的权限.
+
+然后这个iso文件却被锁定,不能删除移动
+
+但是 实际上可以调用powershell命令 挂载, 毕竟不如双击方便
+```
+Mount-DiskImage -ImagePath "S:\H8A\AV\images\images.iso"
+Dismount-DiskImage -ImagePath "S:\H8A\AV\images\images.iso"
+```
+
+Virtual Disk 服务（vds）当前是停止状态，启动类型是 DEMAND_START（手动）。正常情况下 Windows 挂载 ISO 会“按需”拉起它；但它现在没被拉起来 → 双击报“没有权限装载”、不出盘符，且半截挂载把文件锁在 System 手里。这通常是某工具把它的触发启动搞坏了。
+
+```
+sc.exe start vds
+sc.exe config vds start= auto
+sc.exe query vds
+```
+
+重启就可以双击挂载了
 
 
 
+---
 
+# subst 命令映射目录到新盘符
 
+powershell
 
-
-
-
-
-
-
+```
+# 可以用小写的盘符, 后面的是源目录
+subst S: T:\
+# 删除映射的盘符
+subst /D S:
+```
 
