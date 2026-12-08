@@ -18055,26 +18055,72 @@ sudo VBoxManage extpack install --replace ./Oracle_VirtualBox_Extension_Pack-*.v
 
 
 ---
-# 
+# matlab 的 desktop文件双击打开修复
+
+Matlab2010b.desktop
 
 ```
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=MATLAB R2010b
+Exec=env LD_PRELOAD=/usr/lib/x86_64-linux-gnu/libfreetype.so.6 /opt/MATLAB/R2010b/bin/matlab -desktop
+Icon=/opt/MATLAB/R2010b/resources/matlab.png
+Terminal=false
+```
 
+图标可以用,复制到desktop那个位置
+
+```
+./toolbox/nnet/nnresource/images/matlab.png
+./toolbox/nnet/nnresource/icons/matlab.png
+./toolbox/nnet/nnresource/icon16/matlab.png
+```
+
+
+
+Matlab2017b.desktop
+
+```
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=MATLAB R2017b
+Exec=env LD_PRELOAD=/usr/lib/x86_64-linux-gnu/libfreetype.so.6 /opt/MATLAB/R2017b/bin/matlab -desktop
+Icon=/opt/MATLAB/R2017b/resources/coreui/matlab/splash.png
+Terminal=false
+```
+
+Matlab2022a.desktop
+
+```
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=MATLAB R2022a
+Exec=/opt/MATLAB/R2022a/bin/matlab -desktop
+Icon=/opt/MATLAB/R2022a/resources/coreui/matlab/splash.png
+Terminal=false
+```
+
+
+
+
+
+
+---
+# oregano
+
+```
+sudo apt install oregano
 ```
 
 
 ---
-# 
+# qucs-spice
 
 ```
-
-```
-
-
----
-# 
-
-```
-
+sudo snap install qucs-spice
 ```
 
 
