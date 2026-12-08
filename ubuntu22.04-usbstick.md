@@ -17123,6 +17123,18 @@ ls -l /mnt/airdisk
 ---
 #  sftp目录挂载
 
+快捷
+
+```
+mount -t fuse.sshfs   -o \
+reconnect,ServerAliveInterval=15,ServerAliveCountMax=3,IdentityFile=/home/andy/.ssh/id_ed25519,IdentitiesOnly=yes,StrictHostKeyChecking=no \
+  andy@100.80.77.86:/mnt/airdisk /mnt/remote_sftp
+```
+
+
+
+
+
 ```
 sudo apt install sshfs fuse3
 
@@ -17181,7 +17193,7 @@ sudo apt install sshpass
 
 # 然后这样挂载（密码明文写在命令中）
 sshpass -p '你的密码' \
-sudo mount -t fuse.sshfs \
+mount -t fuse.sshfs \
   -o reconnect,ServerAliveInterval=15,StrictHostKeyChecking=no \
   andy@100.80.77.86:/home/andy/Downloads /mnt/remote_sftp
 ```
@@ -17195,7 +17207,7 @@ chmod 600 ~/.sshfs_password
 
 # 使用密码文件挂载
 sshpass -f ~/.sshfs_password \
-sudo mount -t fuse.sshfs \
+mount -t fuse.sshfs \
   -o reconnect,ServerAliveInterval=15 \
   andy@100.80.77.86:/home/andy/Downloads /mnt/remote_sftp
 ```
@@ -17217,17 +17229,17 @@ ssh-copy-id -i /home/andy/.ssh/id_ed25519 andy@localhost
 ssh -i /home/andy/.ssh/id_ed25519 andy@100.80.77.86
 
 # 生成并复制完成后，就可以无密码挂载了
-sudo mount -t fuse.sshfs \
+mount -t fuse.sshfs \
   -o reconnect,ServerAliveInterval=15,IdentityFile=~/.ssh/id_ed25519 \
   andy@100.80.77.86:/home/andy/Downloads /mnt/remote_sftp
   
 
-sudo mount -t fuse.sshfs   -o \
+mount -t fuse.sshfs   -o \
 reconnect,ServerAliveInterval=15,ServerAliveCountMax=3,IdentityFile=/home/andy/.ssh/id_ed25519,IdentitiesOnly=yes,StrictHostKeyChecking=no \
   andy@100.80.77.86:/home/andy/Downloads /mnt/remote_sftp
   
   
-sudo mount -t fuse.sshfs \
+mount -t fuse.sshfs \
   -o reconnect,ServerAliveInterval=15,IdentitiesOnly=yes,IdentityFile=/home/andy/.ssh/id_ed25519,compression=yes \
   andy@100.80.77.86:/home/andy/Downloads /mnt/remote_sftp
 ```
@@ -17352,7 +17364,7 @@ Host *
 
 ```
 # 不免密码  sudo mount -t fuse.sshfs 时是以 root 身份运行的，root 无法直接读取你用户 andy 的私钥，所以还是会提示输入密码。
-sudo mount -t fuse.sshfs   -o \
+mount -t fuse.sshfs   -o \
 reconnect,ServerAliveInterval=15,ServerAliveCountMax=3,IdentitiesOnly=yes,StrictHostKeyChecking=no \
   andy@100.80.77.86:/home/andy/Downloads /mnt/remote_sftp
 
@@ -17366,7 +17378,7 @@ ssh-copy-id -i /home/andy/.ssh/id_ed25519 andy@100.80.77.86
 
 
 # 免密
-sudo mount -t fuse.sshfs   -o \
+mount -t fuse.sshfs   -o \
 reconnect,ServerAliveInterval=15,ServerAliveCountMax=3,IdentityFile=/home/andy/.ssh/id_ed25519,IdentitiesOnly=yes,StrictHostKeyChecking=no \
   andy@100.80.77.86:/home/andy/Downloads /mnt/remote_sftp
 
@@ -17444,7 +17456,9 @@ genisoimage \
   -V archive_label \
   -o archive.iso \
   -graft-points archive=/path/to/archive/
-  
+
+-cache-inodes（优化inode缓存）	可选	如果文件数>10万，加；否则不加
+
 -T or -translation-table
 在光盘的每个目录下都生成一个 TRANS.TBL 的文件，用于帮助在不兼容 RR 标准的系统上使用正确的文件名来访问文件。
 
@@ -17788,19 +17802,150 @@ sudo snap install makemkv
 
 
 ---
-# 
+# zpaq
 
 ```
-
+sudo apt install zpaq
 ```
 
 
 ---
-# 
+# bypy 和 BaiduPCS-Go
 
 ```
+sudo pip3 install bypy -i https://pypi.tuna.tsinghua.edu.cn/simple
+
+$ bypy --version
+bypy v1.8.9
+
+$ bypy --help
+usage: bypy [-h] [-V] [-d] [-v] [-r RETRY] [-q] [-t TIMEOUT] [-s SLICE] [--chunk CHUNK] [-e] [-f] [--no-resume-download] [--include-regex INCREGEX] [--on-dup ONDUP] [--no-symlink] [--disable-ssl-check]
+            [--cacerts CACERTS] [--mirror MIRROR] [--select-fastest-mirror] [--rapid-upload-only] [--resume-download-revert-back RCOUNT] [--move] [--processes PROCESSES] [--downloader DOWNLOADER]
+            [--downloader-arguments DOWNLOADER_ARGS] [--config-dir CONFIGDIR] [-c]
+            [command ...]
+
+bypy v1.8.9 - Python client for Baidu Yun (Personal Cloud Storage) 百度云/百度网盘 Python 客户端
+
+positional arguments:
+  command               operations (quota, list, etc)
+
+options:
+  -h, --help            show this help message and exit
+  -V, --version         show program's version number and exit
+  -d, --debug           set debugging level (-dd to increase debugging level, -ddd to enable HTPP traffic debugging as well (very talkative)) [default: 0]
+  -v, --verbose         set verbosity level [default: 0]
+  -r RETRY, --retry RETRY
+                        number of retry attempts on network error [default: 5 times]
+  -q, --quit-when-fail  quit when maximum number of retry failed [default: False]
+  -t TIMEOUT, --timeout TIMEOUT
+                        network timeout in seconds [default: 300]
+  -s SLICE, --slice SLICE
+                        size of file upload slice (can use '1024', '2k', '3MB', etc) [default: 20 MB]
+  --chunk CHUNK         size of file download chunk (can use '1024', '2k', '3MB', etc) [default: 20 MB]
+  -e, --verify          verify upload / download [default : False]
+  -f, --force-hash      force file MD5 / CRC32 calculation instead of using cached value
+  --no-resume-download  resume instead of restarting when downloading if local file already exists [default: True]
+  --include-regex INCREGEX
+                        regular expression of files to include. if not specified (default), everything is included. for download, the regex applies to the remote files; for upload, the regex applies to the
+                        local files. to exclude files, think about your regex, some tips here: https://stackoverflow.com/questions/406230/regular-expression-to-match-string-not-containing-a-word [default: ]
+  --on-dup ONDUP        what to do when the same file / folder exists in the destination: 'overwrite', 'skip', 'prompt' [default: overwrite]
+  --no-symlink          DON'T follow symbol links when uploading / syncing up
+  --disable-ssl-check   DON'T verify host SSL cerificate
+  --cacerts CACERTS     Specify the path for CA Bundle [default: None]
+  --mirror MIRROR       Specify the PCS mirror (e.g. bj.baidupcs.com. Open 'https://pcs.baidu.com/rest/2.0/pcs/manage?method=listhost' to get the list) to use. [default: pcs.baidu.com]
+  --select-fastest-mirror
+                        Let the program run some tests and select the fastest PCS mirror it detectes. [default: False]
+  --rapid-upload-only   only upload large files that can be rapidly uploaded
+  --resume-download-revert-back RCOUNT
+                        Revert back at least RCOUNT download chunk(s) and align to chunk boundary when resuming the download. A negative value means NO reverts. [default: 1]
+  --move                Delete source files/directories after download/upload/syncdown/syncup is successful (This will force verification of the files). [default: False]
+  --processes PROCESSES
+                        Number of parallel processes. (Only applies to dir sync/dl/ul). [default: 1]
+  --downloader DOWNLOADER
+                        downloader to use (use python if not specified). valid values: ['aria2'] [default: ]
+  --downloader-arguments DOWNLOADER_ARGS
+                        arguments for the downloader: normally, the string is the arguments to be passed to the downloader. however, when it begins with '@', it will be treated as the name of file, whose
+                        contents will be used as the downloader arguments (example: when specifying '@args.txt', file contents of 'args.txt' will be used as the downloader arguments, not the string '@args.txt'
+                        itself). you can also use environment variable 'DOWNLOADER_ARGUMENTS' to specify the downloader arguments (the environment variable has lower priority compared to this argument).
+                        default values: {'aria2': '-c -k10M -x4 -s4 --file-allocation=none'}
+  --config-dir CONFIGDIR
+                        specify the config path [default: /home/andy/.bypy]
+  -c, --clean           remove the token file (need re-auth) and upload progress file, -cc: clean hash cache file as well
+
+Commands:
+help <command> - provide some information for the command
+cdl_add <source_url> [save_path] [timeout] - add an offline (cloud) download task
+cdl_addmon <source_url> [save_path] [timeout] - add an offline (cloud) download task and monitor the download progress
+cdl_cancel <task_id>  - cancel an offline (cloud) download task
+cdl_list - list offline (cloud) download tasks
+cdl_query <task_ids>  - query existing offline (cloud) download tasks
+cleancache - remove invalid entries from hash cache file
+combine <remotefile> [localfile] [md5s] - try to create a file at PCS by combining slices, having MD5s specified
+compare [remotedir] [localdir] - compare the remote directory with the local directory
+copy/cp <from> <to> - copy a file / dir remotely at Baidu Yun
+delete/remove/rm <remotepath> - delete a file / dir remotely at Baidu Yun
+downdir [remotedir] [localdir] - download a remote directory (recursively)
+downfile <remotefile> [localpath] - download a remote file.
+download [remotepath] [localpath] - download a remote directory (recursively) / file
+dumpcache - display file hash cache
+list/ls [remotepath] [format] [sort] [order] - list the 'remotepath' directory at Baidu PCS
+listrecycle [start] [limit] - list the recycle contents
+meta <remotepath> [format] - get information of the given path (dir / file) at Baidu Yun.
+mkdir <remotedir> - create a directory at Baidu Yun
+move/mv/rename/ren <from> <to> - move a file / dir remotely at Baidu Yun
+quota/info - display the quota information
+refreshtoken - refresh the access token
+restore <remotepath> - restore a file from the recycle bin
+search <keyword> [remotepath] [recursive] - search for a file using keyword at Baidu Yun
+stream <remotefile> <localpipe> [format] [chunk] - stream a video / audio file converted to M3U format at cloud side, to a pipe.
+syncdown [remotedir] [localdir] [deletelocal] - sync down from the remote directory to the local directory
+syncup [localdir] [remotedir] [deleteremote] - sync up from the local directory to the remote directory
+upload [localpath] [remotepath] [ondup] - upload a file or directory (recursively)
+whoami - display the user information
+
+
+$ bypy info
+Please visit:
+https://openapi.baidu.com/oauth/2.0/authorize?client_id=q8WE4EpCsau1oS0MplgMKNBn&response_type=code&redirect_uri=oob&scope=basic+netdisk
+And authorize this app
+Paste the Authorization Code here within 10 minutes.
+Press [Enter] when you are done
+6fd3ece22c68a0d6e57ec6d1d536eaaf
+Authorizing, please be patient, it may take upto 300 seconds...
+Quota: 18.020TB
+Used: 10.444TB
+```
+仅能访问云端的app/bypy目录, 不方便
+
+
+目前能用的 BaiduPCS-Go
+
+<https://github.com/qjfoidnh/BaiduPCS-Go>
+
+登录从网页版的cookie找bduss和stoken
+```
+./BaiduPCS-Go login -bduss=0ExWkdIOHlGdWFRZUV3YzhMYkkzZXM1cnFHcWpKUXpJenZwUERBb05NREgwOGxwSVFBQUFBJCQAAAAAAAAAAAEAAAARBNXceXhnaWxpa2UxMgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAMdGomnHRqJpa -stoken=641950fe6b452f127dd27b8a2552044e7a32b41c9beeed83c847ea7f3319f675
+```
+
 
 ```
+BaiduPCS-Go:9SQN97JXGCR8H4EJ... -$ meta FYKKJJZ3APHWBH52QCYDPY93T7DTWIZW9JGNUPHT5I 
+[0] - [/securefs_cipher/DMTA5PXX2DCCRBBT3MBG5XFBNINHF9S/9SQN97JXGCR8H4EJ6V4AKP6YKK823YBST8YS/FYKKJJZ3APHWBH52QCYDPY93T7DTWIZW9JGNUPHT5I] --------------
+
+  类型              文件                                                                                                                              
+  文件路径          /securefs_cipher/DMTA5PXX2DCCRBBT3MBG5XFBNINHF9S/9SQN97JXGCR8H4EJ6V4AKP6YKK823YBST8YS/FYKKJJZ3APHWBH52QCYDPY93T7DTWIZW9JGNUPHT5I  
+  文件名称          FYKKJJZ3APHWBH52QCYDPY93T7DTWIZW9JGNUPHT5I                                                                                        
+  文件大小          4635613160, 4.317251GB                                                                                                            
+  md5 (可能不正确)  560d778b292ad696df698737e3c6d58f                                                                                                  
+  app_id            250528                                                                                                                            
+  fs_id             136389873617253                                                                                                                   
+  创建日期          2026-07-14 16:25:55                                                                                                               
+  修改日期          2026-07-14 16:25:55
+```
+
+实际上这里`ls -l`报告的md5sum也不准确......垃圾百度云
+
+另外 filecache.db 也会记录一个md5sum， 和这里的又不一样， 百度云到底怎么保证文件不损坏哦
 
 
 ---
