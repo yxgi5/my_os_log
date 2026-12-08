@@ -441,6 +441,134 @@ $ sudo apt update
 $ apt list --upgradable
 ```
 
+
+
+## 查已安装包及版本
+
+```bash
+dpkg -l <包名>      # 简表：状态/版本/架构（ii=已安装，rc=仅剩配置）
+dpkg -s <包名>      # 完整信息，含 Version、Depends 等字段
+
+# 精确格式化输出（适合脚本）
+dpkg-query -W -f='${binary:Package}\t${Version}\n' <包名>
+
+# 列出全部已安装包及版本
+dpkg-query -W -f='${db:Status-Abbrev} ${binary:Package} ${Version}\n' | grep '^ii'
+
+```
+
+apt 层还可以看候选版本：`apt-cache policy <包名>`。
+
+`apt-mark showmanual` 列出手动安装的包（不含被自动装上的依赖），dpkg 侧没有直接等效命令
+
+```
+# 单个包：已装版本、候选版本、版本表一次看全
+apt-cache policy bash
+#   Installed:  5.2.15-2ubuntu7    ← 已装版本
+#   Candidate:  5.2.15-2ubuntu7    ← 可升级到的版本
+#   Version table: ...
+
+# 只要版本号的脚本写法
+apt-cache policy bash | awk '/Installed:/{print $2}'
+
+# 列出全部已安装包（含版本、架构、状态标记）
+apt list --installed				# 输出带 /now、amd64、[installed] 这些标记，人看方便，脚本里不如 dpkg-query -W -f='...' 稳定。另外它依赖本地 apt 缓存，缓存旧了结果可能和 dpkg 实际状态不一致。
+apt list --installed 'python3*'      # 按通配符过滤
+apt list --installed | grep '^bash/' # 按包名过滤
+
+```
+
+- **`apt show` 显示的 Version 是候选版本，不一定是已装版本**。如果有升级可用，它会显示新版本；判断"当前装了什么"要用 `apt-cache policy` 的 `Installed:` 行，或继续用 `dpkg-query`。
+
+## 查依赖哪些包（正向依赖）
+
+```bash
+dpkg -s <包名> | grep -E '^(Pre-Depends|Depends|Recommends|Suggests):'
+dpkg-query -W -f='${Depends}\n' <包名>
+
+# 更友好：展示依赖树，含推荐/建议/冲突
+apt-cache depends <包名>
+
+```
+
+## 查被哪些包依赖（反向依赖）
+
+dpkg 本身不维护反向索引，通常用 apt：
+
+```
+apt-cache rdepends <包名>              # 列出所有反向依赖
+apt-cache rdepends --installed <包名>  # 只看当前已安装的包
+apt-cache showpkg <包名> | sed -n '/Reverse Depends:/,/^[A-Z]/p'
+
+```
+
+想纯靠 dpkg 元数据扫出来，可以直接搜 `/var/lib/dpkg/status`：
+
+```
+awk -v t='<包名>' '/^Package: /{p=$2}
+     /^(Depends|Pre-Depends): / && $0 ~ "(^|[ ,])" t "( |,|$)" {print p}' \
+     /var/lib/dpkg/status
+
+```
+
+注意两点：`apt-cache rdepends` 会包含虚拟包（Provides）和未安装的候选包；`dpkg -S <文件>` 是查"文件属于哪个包"，跟依赖关系无关，别混用。
+
+## 查某个文件属于哪个已安装包
+
+```
+dpkg -S <文件绝对路径>
+# 等价于
+dpkg-query -S <文件绝对路径>
+
+```
+
+示例：
+
+```
+dpkg -S /usr/bin/ffmpeg
+# 输出：ffmpeg: /usr/bin/ffmpeg
+
+```
+
+也支持通配符（路径记不全时很有用）：
+
+```
+dpkg -S '*/bin/ffmpeg'
+dpkg -S '/usr/lib/*/libavcodec.so*'
+
+```
+
+
+
+## 列出某个包安装了哪些文件
+
+```
+dpkg -L <包名>
+dpkg-query -L <包名>
+
+```
+
+- `dpkg -S` 只能查**已安装**包的文件库（`/var/lib/dpkg/info/*.list`）。文件如果没装、或被手动删了但包仍在，结果会不一致。
+- 想查**尚未安装的 .deb 文件里有什么**，用：
+
+```
+dpkg-deb -c package.deb        # 列出 deb 内的文件清单
+dpkg-deb -I package.deb        # 看 deb 的元信息（版本、依赖等）
+
+```
+
+如果要在**所有可下载的包**里搜某个文件（包括未安装的），apt 自带命令不够，需要 `apt-file`：
+
+```
+sudo apt install apt-file && sudo apt-file update
+apt-file search /usr/bin/ffmpeg
+
+```
+
+
+
+
+
 ---
 
 # git
@@ -16048,6 +16176,41 @@ $  tailscale ip -4
 
 
 
+## 无法连接远程机器或不能被远程访问的处理
+
+1. 在`https://console.tailscale.com/admin/machines`确认远端机器是否在线
+
+2. 如果远端机器在线, 而本地ping不通远端, 可以在两端都
+
+   ```
+   sudo tailscale down
+   sudo tailscale up --accept-dns=false
+   
+   ```
+
+   会要求
+
+   ```
+   To authenticate, visit:
+   
+   	https://login.tailscale.com/a/xxxxx
+   
+   ```
+
+   网页挂梯子登录成功会显示Success. 似乎终端不用挂梯子也行
+
+实在不行, 重启服务. (如果确认无法访问其他节点, 但是又显示在线的, 上面办法不能解决, 需要重启服务)
+
+```
+sudo systemctl restart tailscaled.service
+sudo tailscale down
+sudo tailscale up --accept-dns=false
+```
+
+
+
+
+
 ## 远程桌面流量走P2P
 
 1. 习惯使用anydesk的, 其实rustdesk是一个类似平替, 如果用tailscale穿透了, 其实用哪个都可以流量走p2p, 选哪个都无所谓, 在中国大陆或许anydesk还更好一点.
@@ -17196,6 +17359,12 @@ sshpass -p '你的密码' \
 mount -t fuse.sshfs \
   -o reconnect,ServerAliveInterval=15,StrictHostKeyChecking=no \
   andy@100.80.77.86:/home/andy/Downloads /mnt/remote_sftp
+
+
+# 一般不需要sudo, 这里不使用sshpass,直接输入远程机器的ssh密码即可
+mount -t fuse.sshfs \
+  -o reconnect,ServerAliveInterval=15,StrictHostKeyChecking=no \
+  andy@100.80.77.86:/mnt/airdisk /mnt/remote_sftp
 ```
 
 ## 通过密码文件
@@ -17949,10 +18118,170 @@ BaiduPCS-Go:9SQN97JXGCR8H4EJ... -$ meta FYKKJJZ3APHWBH52QCYDPY93T7DTWIZW9JGNUPHT
 
 
 ---
-# 
+# matplotlib
+
+```
+sudo -H pip3 install  matplotlib  -i https://pypi.tuna.tsinghua.edu.cn/simple
 
 ```
 
+
+---
+# stlink-tools
+
+```
+sudo apt install stlink-tools
+
+主要命令：
+
+
+
+st-info --probe —— 列出连接的 ST-Link 设备
+
+st-flash write firmware.bin 0x8000000 —— 烧录固件到 Flash（地址按芯片改）
+
+st-flash read out.bin 0x8000000 0x10000 —— 读取 Flash
+
+st-flash erase —— 整片擦除
+
+st-util —— 启动 GDB server（端口 4242），配合 gdb 调试
+
+
+注意 udev 权限：插上 ST-Link 可能没权限，需要加 udev 规则：
+
+sudo cp stlink/contrib/udev.rules /etc/udev/rules.d/49-stlinkv2.rules
+
+sudo udevadm control --reload-rules && sudo udevadm trigger
+
+或直接 sudo usermod -aG dialout $USER 后重新登录（最简单）
+```
+
+或者使用OpenOCD, STM32CubeProgrammer
+
+https://www.st.com/en/development-tools/stm32cubeprog.html
+
+命令行 STM32_Programmer_CLI -c port=SWD -w firmware.hex -v -rst
+
+
+
+
+---
+# 一次无法复制粘贴问题的归因
+
+```
+远端电脑通过另外的远程软件正在连线现在的主机.现在的主机就出现复制无法粘贴. 反复重启了实验没能排除, 最终发现这个原因
+```
+
+
+---
+# vbox usb设备不能选中问题
+
+```
+/dev/vboxusb/总线/设备 权限错误, 应该为0660而不应是0640
+
+$ ls -l /dev/vboxusb/*/*
+crw-rw---- 1 root vboxusers 189, 263 Dec  2 14:24 /dev/vboxusb/003/008
+crw-rw---- 1 root vboxusers 189, 264 Dec  2 14:24 /dev/vboxusb/003/009
+crw-rw---- 1 root vboxusers 189, 267 Dec  2 14:24 /dev/vboxusb/003/012
+crw-rw---- 1 root vboxusers 189, 268 Dec  2 14:24 /dev/vboxusb/003/013
+crw-rw---- 1 root vboxusers 189, 296 Dec  3 09:07 /dev/vboxusb/003/041
+crw-rw---- 1 root vboxusers 189, 297 Dec  3 10:27 /dev/vboxusb/003/042
+
+有关检测
+id
+getent group vboxusers
+
+如果当前用户不在vboxusers组
+sudo usermod -aG vboxusers andy		需要注销 Ubuntu 桌面并重新登录
+id andy			输出中应包含`vboxusers` 。
+
+
+VBoxManage --version
+VBoxManage list extpacks
+
+lsusb
+VBoxManage list usbhost
+
+如果列表为空，但系统能通过`lsusb` 看到设备，可以重新安装 VirtualBox 的 udev 规则
+sudo apt install --reinstall virtualbox
+sudo udevadm control --reload-rules
+sudo udevadm trigger
+
+stat -c '%a %U %G %n' /dev/vboxusb/[0-9][0-9][0-9]/[0-9][0-9][0-9]
+
+sudo VBoxManage extpack install --replace ./Oracle_VirtualBox_Extension_Pack-*.vbox-extpack
+
+
+```
+
+
+---
+# matlab 的 desktop文件双击打开修复
+
+Matlab2010b.desktop
+
+```
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=MATLAB R2010b
+Exec=env LD_PRELOAD=/usr/lib/x86_64-linux-gnu/libfreetype.so.6 /opt/MATLAB/R2010b/bin/matlab -desktop
+Icon=/opt/MATLAB/R2010b/resources/matlab.png
+Terminal=false
+```
+
+图标可以用,复制到desktop那个位置
+
+```
+./toolbox/nnet/nnresource/images/matlab.png
+./toolbox/nnet/nnresource/icons/matlab.png
+./toolbox/nnet/nnresource/icon16/matlab.png
+```
+
+
+
+Matlab2017b.desktop
+
+```
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=MATLAB R2017b
+Exec=env LD_PRELOAD=/usr/lib/x86_64-linux-gnu/libfreetype.so.6 /opt/MATLAB/R2017b/bin/matlab -desktop
+Icon=/opt/MATLAB/R2017b/resources/coreui/matlab/splash.png
+Terminal=false
+```
+
+Matlab2022a.desktop
+
+```
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=MATLAB R2022a
+Exec=/opt/MATLAB/R2022a/bin/matlab -desktop
+Icon=/opt/MATLAB/R2022a/resources/coreui/matlab/splash.png
+Terminal=false
+```
+
+
+
+
+
+
+---
+# oregano
+
+```
+sudo apt install oregano
+```
+
+
+---
+# qucs-spice
+
+```
+sudo snap install qucs-spice
 ```
 
 
@@ -18122,8 +18451,6 @@ BaiduPCS-Go:9SQN97JXGCR8H4EJ... -$ meta FYKKJJZ3APHWBH52QCYDPY93T7DTWIZW9JGNUPHT
 ```
 
 ```
-
-
 
 
 
